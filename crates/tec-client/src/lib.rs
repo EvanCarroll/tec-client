@@ -9,7 +9,8 @@
 //! on by default), or one the caller supplies with [`ClientBuilder::transport`] when it has an
 //! HTTP policy of its own to enforce.
 //!
-//! ```no_run
+#![cfg_attr(feature = "reqwest", doc = "```no_run")]
+#![cfg_attr(not(feature = "reqwest"), doc = "```ignore")]
 //! use futures::TryStreamExt;
 //! use tec_client::{Bound, Client, CrawlOptions, DateRange, TlsRoots};
 //!

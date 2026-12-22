@@ -1,4 +1,7 @@
 //! End-to-end behaviour against a mock WordPress.
+//!
+//! Uses the built-in transport with the default TLS roots, so it needs one of the root features.
+#![cfg(any(feature = "system-roots", feature = "bundled-roots"))]
 
 use std::time::Duration;
 

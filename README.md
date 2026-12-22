@@ -1,7 +1,19 @@
-# wp-events
+# tec-client
 
-A Rust client for the REST APIs of [The Events Calendar](https://theeventscalendar.com/) (TEC), the
-WordPress events plugin.
+A Rust client and crawler for the REST APIs of
+[The Events Calendar](https://wordpress.org/plugins/the-events-calendar/) (TEC), the dominant events
+plugin for WordPress. WordPress.org lists it at over 600,000 active installs, several times more than
+any other events calendar plugin there (December 2026).
+
+**It covers that one plugin.** WordPress core has no events API, and other events plugins have their
+own data models and endpoints, which this project does not support.
+
+## Why "tec"?
+
+TEC is the usual abbreviation of **T**he **E**vents **C**alendar, and the plugin uses it in its own
+API: the newer REST namespace is `tec/v1`. The older namespace, `tribe/events/v1`, is named after
+Modern Tribe, the company that first developed the plugin. This project covers both, as
+`client.tec()` and `client.tribe()`.
 
 | Crate | What it is |
 |---|---|
@@ -12,7 +24,9 @@ WordPress events plugin.
 
 ```toml
 [dependencies]
-tec-client = "1"
+tec-client = "2"
+futures = "0.3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 ```sh
@@ -61,20 +75,28 @@ How the client handles this:
 
 ```rust
 use futures::TryStreamExt;
-use tec_client::{Bound, Client, CrawlOptions, DateRange, TlsRoots};
 use tec_client::jiff::tz::TimeZone;
+use tec_client::{Bound, Client, CrawlOptions, DateRange, TlsRoots};
 
-let client = Client::builder("https://example.org")?
-    .tls_roots(TlsRoots::System)       // or TlsRoots::Bundled
-    .discover().await?;                // finds /wp-json/ or ?rest_route= via the Link header
+#[tokio::main]
+async fn main() -> tec_client::Result<()> {
+    let client = Client::builder("https://example.org")?
+        .tls_roots(TlsRoots::System) // or TlsRoots::Bundled
+        .discover() // finds /wp-json/ or ?rest_route= via the Link header
+        .await?;
 
-let range = DateRange::new(Bound::Week, Bound::Month)
-    .time_zone(TimeZone::get("America/New_York")?);
+    let range = DateRange::new(Bound::Week, Bound::Month)
+        .time_zone(TimeZone::get("America/New_York")?);
 
-let mut events = client.tribe().events()
-    .crawl(&range, Default::default(), CrawlOptions { concurrency: 4, ..Default::default() })?;
-while let Some(e) = events.try_next().await? {
-    println!("{} {:?} {}", e.id, e.start_date, e.title);
+    let mut events = client.tribe().events().crawl(
+        &range,
+        Default::default(),
+        CrawlOptions { concurrency: 4, ..Default::default() },
+    )?;
+    while let Some(e) = events.try_next().await? {
+        println!("{} {:?} {}", e.id, e.start_date, e.title);
+    }
+    Ok(())
 }
 ```
 
@@ -272,7 +294,7 @@ The goal is strong types that still decode real responses:
 ## Tests
 
 ```sh
-cargo test        # 40 tests
+cargo test        # 49 tests
 ```
 
 - **Unit tests:** date ranges, query encoding, request bodies, pagination order and dedupe.
