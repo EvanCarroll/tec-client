@@ -564,14 +564,14 @@ impl<K: TermKind> Terms<K> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jiff::Zoned;
+    use jiff::ZonedDateTime;
 
     #[test]
     fn range_to_params() {
-        let s: Zoned = "2026-11-09T00:00:00-05:00[America/New_York]"
+        let s: ZonedDateTime = "2026-11-09T00:00:00-05:00[America/New_York]"
             .parse()
             .unwrap();
-        let e: Zoned = "2026-12-01T00:00:00-05:00[America/New_York]"
+        let e: ZonedDateTime = "2026-12-01T00:00:00-05:00[America/New_York]"
             .parse()
             .unwrap();
         let mut q = EventQuery::default();

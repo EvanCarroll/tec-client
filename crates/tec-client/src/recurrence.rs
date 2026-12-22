@@ -9,7 +9,7 @@
 use std::fmt;
 
 use jiff::civil::{Date, Time, Weekday};
-use jiff::{SignedDuration, Timestamp, ToSpan, Zoned};
+use jiff::{SignedDuration, Timestamp, ToSpan, ZonedDateTime};
 use serde::{Serialize, Serializer};
 
 /// `FREQ`.
@@ -205,24 +205,24 @@ pub struct InferredRecurrence {
     pub rule: RRule,
     /// First occurrence.
     #[serde(serialize_with = "ser_zoned")]
-    pub dtstart: Zoned,
+    pub dtstart: ZonedDateTime,
     /// Length of each occurrence.
     pub duration: SignedDuration,
     /// Dates the rule produces that the site does not have.
     #[serde(serialize_with = "ser_zoned_vec")]
-    pub exdates: Vec<Zoned>,
+    pub exdates: Vec<ZonedDateTime>,
     /// Dates the site has that the rule does not produce.
     #[serde(serialize_with = "ser_zoned_vec")]
-    pub rdates: Vec<Zoned>,
+    pub rdates: Vec<ZonedDateTime>,
     pub confidence: Confidence,
     pub occurrences: usize,
 }
 
-fn ser_zoned<S: Serializer>(z: &Zoned, s: S) -> Result<S::Ok, S::Error> {
+fn ser_zoned<S: Serializer>(z: &ZonedDateTime, s: S) -> Result<S::Ok, S::Error> {
     s.collect_str(&z.strftime("%Y-%m-%dT%H:%M:%S%:z"))
 }
 
-fn ser_zoned_vec<S: Serializer>(v: &[Zoned], s: S) -> Result<S::Ok, S::Error> {
+fn ser_zoned_vec<S: Serializer>(v: &[ZonedDateTime], s: S) -> Result<S::Ok, S::Error> {
     s.collect_seq(
         v.iter()
             .map(|z| z.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()),
@@ -233,7 +233,7 @@ impl InferredRecurrence {
     /// iCalendar lines for a VEVENT body: `DTSTART`, `DURATION`, `RRULE`, `EXDATE`, `RDATE`.
     pub fn to_ical(&self) -> String {
         let tzid = self.dtstart.time_zone().iana_name();
-        let fmt = |z: &Zoned| match tzid {
+        let fmt = |z: &ZonedDateTime| match tzid {
             Some(_) => z.strftime("%Y%m%dT%H%M%S").to_string(),
             None => z.timestamp().strftime("%Y%m%dT%H%M%SZ").to_string(),
         };
@@ -295,8 +295,8 @@ impl Default for InferOptions {
 /// One observed occurrence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Observed {
-    pub start: Zoned,
-    pub end: Option<Zoned>,
+    pub start: ZonedDateTime,
+    pub end: Option<ZonedDateTime>,
 }
 
 /// Infer a rule. Returns `None` with too few occurrences, when start times or durations vary,
@@ -308,7 +308,7 @@ pub fn infer(occurrences: &[Observed], opts: InferOptions) -> Option<InferredRec
     let mut occ: Vec<&Observed> = occurrences.iter().collect();
     occ.sort_by(|a, b| a.start.cmp(&b.start));
     let tz = occ[0].start.time_zone().clone();
-    let local: Vec<Zoned> = occ
+    let local: Vec<ZonedDateTime> = occ
         .iter()
         .map(|o| o.start.with_time_zone(tz.clone()))
         .collect();
@@ -327,7 +327,7 @@ pub fn infer(occurrences: &[Observed], opts: InferOptions) -> Option<InferredRec
     {
         return None;
     }
-    let mut dates: Vec<Date> = local.iter().map(Zoned::date).collect();
+    let mut dates: Vec<Date> = local.iter().map(ZonedDateTime::date).collect();
     dates.dedup();
     let (first, last) = (dates[0], *dates.last()?);
     let have: std::collections::BTreeSet<Date> = dates.iter().copied().collect();
@@ -367,7 +367,7 @@ pub fn infer(occurrences: &[Observed], opts: InferOptions) -> Option<InferredRec
     if corrections > budget {
         return None;
     }
-    let at = |d: Date| d.to_datetime(time).to_zoned(tz.clone()).ok();
+    let at = |d: Date| d.to_datetime(time).to_zoned_datetime(tz.clone()).ok();
     rule.until = at(last).map(|z| z.timestamp());
     let confidence = if dates.len() < 4 {
         Confidence::Weak
@@ -462,7 +462,7 @@ mod tests {
                     .parse::<Date>()
                     .unwrap()
                     .at(hm.0, hm.1, 0, 0)
-                    .to_zoned(tz.clone())
+                    .to_zoned_datetime(tz.clone())
                     .unwrap();
                 let end = start.checked_add(mins.minutes()).unwrap();
                 Observed {

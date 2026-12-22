@@ -4,7 +4,7 @@
 //! to what a listing needs, and the post-bookkeeping fields are dropped. Use the full models in
 //! [`crate::tribe::models`] / [`crate::tec::models`] when you need everything.
 
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use jiff::tz::TimeZone;
 use serde::{Serialize, Serializer};
 use url::Url;
@@ -28,9 +28,9 @@ pub struct EventSummary {
     pub title: String,
     /// Start in the event's zone, serialised as `2026-11-03T16:00:00-06:00`.
     #[serde(serialize_with = "ser_zoned")]
-    pub start: Option<Zoned>,
+    pub start: Option<ZonedDateTime>,
     #[serde(serialize_with = "ser_zoned")]
-    pub end: Option<Zoned>,
+    pub end: Option<ZonedDateTime>,
     pub all_day: bool,
     /// IANA zone name (or a fixed-offset label) for `start`/`end`.
     pub timezone: String,
@@ -66,7 +66,7 @@ pub struct TermSummary {
     pub name: Option<String>,
 }
 
-fn ser_zoned<S: Serializer>(v: &Option<Zoned>, s: S) -> Result<S::Ok, S::Error> {
+fn ser_zoned<S: Serializer>(v: &Option<ZonedDateTime>, s: S) -> Result<S::Ok, S::Error> {
     match v {
         Some(z) => s.collect_str(&z.strftime("%Y-%m-%dT%H:%M:%S%:z")),
         None => s.serialize_none(),
@@ -97,12 +97,14 @@ impl EventSummary {
     /// (normally the site's zone).
     pub fn from_tribe(e: &tribe::Event, fallback_tz: &TimeZone) -> Self {
         let tz = e.time_zone(fallback_tz);
-        let start = e
-            .start_zoned(fallback_tz)
-            .or_else(|| e.start_date.and_then(|d| d.to_zoned(tz.clone()).ok()));
-        let end = e
-            .end_zoned(fallback_tz)
-            .or_else(|| e.end_date.and_then(|d| d.to_zoned(tz.clone()).ok()));
+        let start = e.start_zoned(fallback_tz).or_else(|| {
+            e.start_date
+                .and_then(|d| d.to_zoned_datetime(tz.clone()).ok())
+        });
+        let end = e.end_zoned(fallback_tz).or_else(|| {
+            e.end_date
+                .and_then(|d| d.to_zoned_datetime(tz.clone()).ok())
+        });
         let venue = e.venues.first().map(|v| VenueSummary {
             name: v.name.as_ref().and_then(text),
             address: plain(v.address.as_deref()),
@@ -152,7 +154,7 @@ impl EventSummary {
             .to_time_zone()
             .unwrap_or_else(|| fallback_tz.clone());
         let from_utc = |d: Option<jiff::civil::DateTime>| {
-            d.and_then(|d| d.to_zoned(TimeZone::UTC).ok())
+            d.and_then(|d| d.to_zoned_datetime(TimeZone::UTC).ok())
                 .map(|z| z.with_time_zone(tz.clone()))
         };
         let start = e.start_zoned().or_else(|| from_utc(e.start_date_utc));

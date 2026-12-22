@@ -9,7 +9,7 @@ use std::hash::Hash;
 
 use jiff::civil;
 use jiff::tz::{Offset, TimeZone};
-use jiff::{SignedDuration, Timestamp, Zoned};
+use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 use serde::de::{DeserializeOwned, Deserializer};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -370,24 +370,24 @@ impl Event {
 
     pub fn start_instant(&self) -> Option<Timestamp> {
         self.start_date_utc?
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .ok()
             .map(|z| z.timestamp())
     }
 
     pub fn end_instant(&self) -> Option<Timestamp> {
         self.end_date_utc?
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .ok()
             .map(|z| z.timestamp())
     }
 
     /// Start in the event's own zone (from `dates.start`).
-    pub fn start_zoned(&self) -> Option<Zoned> {
+    pub fn start_zoned(&self) -> Option<ZonedDateTime> {
         self.dates.as_ref()?.start.zoned()
     }
 
-    pub fn end_zoned(&self) -> Option<Zoned> {
+    pub fn end_zoned(&self) -> Option<ZonedDateTime> {
         self.dates.as_ref()?.end.zoned()
     }
 }
@@ -443,13 +443,13 @@ pub struct PhpDate {
 
 impl PhpDate {
     /// Resolve to a zoned date-time. `None` for abbreviation zones (ambiguous) or unknown ids.
-    pub fn zoned(&self) -> Option<Zoned> {
+    pub fn zoned(&self) -> Option<ZonedDateTime> {
         let tz = match self.timezone_type {
             PhpTimezoneType::Offset => TimeZone::fixed(parse_offset(&self.timezone)?),
             PhpTimezoneType::Identifier => TimeZone::get(&self.timezone).ok()?,
             _ => return None,
         };
-        self.date.to_zoned(tz).ok()
+        self.date.to_zoned_datetime(tz).ok()
     }
 }
 

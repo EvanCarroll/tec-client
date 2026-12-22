@@ -17,7 +17,7 @@ use std::str::FromStr;
 
 use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, ToSpan, Zoned};
+use jiff::{Timestamp, ToSpan, ZonedDateTime};
 
 use crate::error::{Error, Result};
 
@@ -121,9 +121,9 @@ impl Default for DateRange {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedRange {
     /// Inclusive lower bound.
-    pub start: Option<Zoned>,
+    pub start: Option<ZonedDateTime>,
     /// Exclusive upper bound.
-    pub end: Option<Zoned>,
+    pub end: Option<ZonedDateTime>,
     pub mode: RangeMode,
 }
 
@@ -155,11 +155,11 @@ impl DateRange {
 
     /// Resolve against the current time.
     pub fn resolve(&self) -> Result<ResolvedRange> {
-        self.resolve_at(&Timestamp::now().to_zoned(self.time_zone.clone()))
+        self.resolve_at(&Timestamp::now().to_zoned_datetime(self.time_zone.clone()))
     }
 
     /// Resolve against a given "now" (useful for tests and reproducible crawls).
-    pub fn resolve_at(&self, now: &Zoned) -> Result<ResolvedRange> {
+    pub fn resolve_at(&self, now: &ZonedDateTime) -> Result<ResolvedRange> {
         let now = now.with_time_zone(self.time_zone.clone());
         let start = self.lower(&self.start, &now)?;
         let end = self.upper(&self.end, &now)?;
@@ -177,8 +177,8 @@ impl DateRange {
         })
     }
 
-    fn midnight(&self, d: Date) -> Result<Zoned> {
-        Ok(d.to_zoned(self.time_zone.clone())?)
+    fn midnight(&self, d: Date) -> Result<ZonedDateTime> {
+        Ok(d.to_zoned_datetime(self.time_zone.clone())?)
     }
 
     fn week_first_day(&self, today: Date) -> Result<Date> {
@@ -188,7 +188,7 @@ impl DateRange {
         Ok(today.checked_sub(i64::from(back).days())?)
     }
 
-    fn lower(&self, b: &Bound, now: &Zoned) -> Result<Option<Zoned>> {
+    fn lower(&self, b: &Bound, now: &ZonedDateTime) -> Result<Option<ZonedDateTime>> {
         let today = now.date();
         Ok(Some(match b {
             Bound::All => return Ok(None),
@@ -197,11 +197,11 @@ impl DateRange {
             Bound::Month => self.midnight(today.first_of_month())?,
             Bound::Year => self.midnight(today.first_of_year())?,
             Bound::Date(d) => self.midnight(*d)?,
-            Bound::At(t) => t.to_zoned(self.time_zone.clone()),
+            Bound::At(t) => t.to_zoned_datetime(self.time_zone.clone()),
         }))
     }
 
-    fn upper(&self, b: &Bound, now: &Zoned) -> Result<Option<Zoned>> {
+    fn upper(&self, b: &Bound, now: &ZonedDateTime) -> Result<Option<ZonedDateTime>> {
         let today = now.date();
         Ok(Some(match b {
             Bound::All => return Ok(None),
@@ -210,13 +210,13 @@ impl DateRange {
             Bound::Month => self.midnight(today.first_of_month().checked_add(1.month())?)?,
             Bound::Year => self.midnight(today.first_of_year().checked_add(1.year())?)?,
             Bound::Date(d) => self.midnight(d.tomorrow()?)?,
-            Bound::At(t) => t.to_zoned(self.time_zone.clone()),
+            Bound::At(t) => t.to_zoned_datetime(self.time_zone.clone()),
         }))
     }
 }
 
 /// Format an instant the way PHP's `strtotime` reliably parses it, keeping the offset.
-pub(crate) fn php_datetime(z: &Zoned) -> String {
+pub(crate) fn php_datetime(z: &ZonedDateTime) -> String {
     z.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
@@ -224,7 +224,7 @@ pub(crate) fn php_datetime(z: &Zoned) -> String {
 mod tests {
     use super::*;
 
-    fn now() -> Zoned {
+    fn now() -> ZonedDateTime {
         // Wednesday 2026-11-11 15:30 in New York.
         "2026-11-11T15:30:00-05:00[America/New_York]"
             .parse()
@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn php_format() {
-        let z: Zoned = "2026-11-09T00:00:00-05:00[America/New_York]"
+        let z: ZonedDateTime = "2026-11-09T00:00:00-05:00[America/New_York]"
             .parse()
             .unwrap();
         assert_eq!(php_datetime(&z), "2026-11-09T00:00:00-05:00");

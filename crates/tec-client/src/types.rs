@@ -159,7 +159,7 @@ impl Order {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DateArg {
     Instant(jiff::Timestamp),
-    Zoned(jiff::Zoned),
+    Zoned(jiff::ZonedDateTime),
     Local(jiff::civil::DateTime),
     Day(jiff::civil::Date),
     /// A raw `strtotime()` expression such as `"now"` or `"+1 week"`.
@@ -170,7 +170,7 @@ impl std::fmt::Display for DateArg {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             DateArg::Instant(t) => f.write_str(&crate::range::php_datetime(
-                &t.to_zoned(jiff::tz::TimeZone::UTC),
+                &t.to_zoned_datetime(jiff::tz::TimeZone::UTC),
             )),
             DateArg::Zoned(z) => f.write_str(&crate::range::php_datetime(z)),
             DateArg::Local(dt) => write!(f, "{}", dt.strftime("%Y-%m-%d %H:%M:%S")),
@@ -191,8 +191,8 @@ impl From<jiff::Timestamp> for DateArg {
         DateArg::Instant(v)
     }
 }
-impl From<jiff::Zoned> for DateArg {
-    fn from(v: jiff::Zoned) -> Self {
+impl From<jiff::ZonedDateTime> for DateArg {
+    fn from(v: jiff::ZonedDateTime) -> Self {
         DateArg::Zoned(v)
     }
 }

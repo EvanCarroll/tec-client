@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use jiff::tz::TimeZone;
 use serde::Serialize;
 
@@ -40,16 +40,16 @@ pub struct Occurrence {
     /// Unique per occurrence.
     pub id: EventId,
     #[serde(serialize_with = "ser_zoned")]
-    pub start: Zoned,
+    pub start: ZonedDateTime,
     #[serde(serialize_with = "ser_zoned_opt")]
-    pub end: Option<Zoned>,
+    pub end: Option<ZonedDateTime>,
 }
 
-fn ser_zoned<S: serde::Serializer>(z: &Zoned, s: S) -> Result<S::Ok, S::Error> {
+fn ser_zoned<S: serde::Serializer>(z: &ZonedDateTime, s: S) -> Result<S::Ok, S::Error> {
     s.collect_str(&z.strftime("%Y-%m-%dT%H:%M:%S%:z"))
 }
 
-fn ser_zoned_opt<S: serde::Serializer>(z: &Option<Zoned>, s: S) -> Result<S::Ok, S::Error> {
+fn ser_zoned_opt<S: serde::Serializer>(z: &Option<ZonedDateTime>, s: S) -> Result<S::Ok, S::Error> {
     match z {
         Some(z) => ser_zoned(z, s),
         None => s.serialize_none(),

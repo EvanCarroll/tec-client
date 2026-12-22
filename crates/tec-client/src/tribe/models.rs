@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use jiff::civil;
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 use serde::{Deserialize, Serialize};
 
 use url::Url;
@@ -174,13 +174,19 @@ impl Event {
     }
 
     /// Start in the event's own zone.
-    pub fn start_zoned(&self, site_tz: &TimeZone) -> Option<Zoned> {
-        Some(self.start_instant()?.to_zoned(self.time_zone(site_tz)))
+    pub fn start_zoned(&self, site_tz: &TimeZone) -> Option<ZonedDateTime> {
+        Some(
+            self.start_instant()?
+                .to_zoned_datetime(self.time_zone(site_tz)),
+        )
     }
 
     /// End in the event's own zone.
-    pub fn end_zoned(&self, site_tz: &TimeZone) -> Option<Zoned> {
-        Some(self.end_instant()?.to_zoned(self.time_zone(site_tz)))
+    pub fn end_zoned(&self, site_tz: &TimeZone) -> Option<ZonedDateTime> {
+        Some(
+            self.end_instant()?
+                .to_zoned_datetime(self.time_zone(site_tz)),
+        )
     }
 
     /// `true` when the archive blanked this event because it is password protected.
@@ -190,7 +196,9 @@ impl Event {
 }
 
 fn utc_instant(dt: Option<civil::DateTime>) -> Option<Timestamp> {
-    dt?.to_zoned(TimeZone::UTC).ok().map(|z| z.timestamp())
+    dt?.to_zoned_datetime(TimeZone::UTC)
+        .ok()
+        .map(|z| z.timestamp())
 }
 
 /// Calendar components of a date (sent as zero-padded strings on the wire).
